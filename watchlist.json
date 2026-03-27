@@ -1,0 +1,5 @@
+{
+  "tier1": ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX", "LTC", "LINK"],
+  "tier2": ["OP", "ARB", "SUI", "TON", "NEAR", "WIF", "PEPE", "TRX"],
+  "custom": []
+}
