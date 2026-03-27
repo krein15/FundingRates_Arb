@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Funding Rate Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0a0c0f;
+    --bg1:      #0f1215;
+    --bg2:      #141820;
+    --bg3:      #1a2030;
+    --line:     #1e2535;
+    --dim:      #2a3348;
+    --muted:    #4a5568;
+    --secondary:#7a8a9e;
+    --primary:  #c8d4e0;
+    --bright:   #e8f0f8;
+    --green:    #00d4aa;
+    --green2:   #00a87c;
+    --green-bg: rgba(0,212,170,.06);
+    --red:      #ff4d6d;
+    --red2:     #cc2244;
+    --red-bg:   rgba(255,77,109,.06);
+    --amber:    #f5a623;
+    --amber-bg: rgba(245,166,35,.06);
+    --blue:     #4d9fff;
+    --blue-bg:  rgba(77,159,255,.06);
+    --mono:     'JetBrains Mono', monospace;
+    --sans:     'Syne', sans-serif;
+  }
+
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    background: var(--bg);
+    color: var(--primary);
+    font-family: var(--mono);
+    font-size: 13px;
+    display: grid;
+    grid-template-rows: 48px 1fr;
+    grid-template-columns: 1fr;
+    height: 100vh;
+  }
+
+  /* ── Header ─────────────────────────────────────────── */
+  header {
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg1);
+    gap: 24px;
+    flex-shrink: 0;
+  }
+  .logo {
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--bright);
+    letter-spacing: .05em;
+    white-space: nowrap;
+  }
+  .logo span { color: var(--green); }
+
+  .header-stats {
+    display: flex;
+    gap: 0;
+    flex: 1;
+  }
+  .hstat {
+    padding: 0 18px;
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+  }
+  .hstat:first-child { padding-left: 0; }
+  .hstat-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: var(--muted);
+  }
+  .hstat-val {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--bright);
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+  }
+  .pulse-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0,212,170,.5); }
+    50%      { opacity: .7; box-shadow: 0 0 0 5px rgba(0,212,170,0); }
+  }
+  .last-update { font-size: 11px; color: var(--muted); }
+
+  .refresh-btn {
+    background: var(--bg2);
+    border: 1px solid var(--dim);
+    color: var(--secondary);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    cursor: pointer;
+    transition: all .15s;
+    letter-spacing: .05em;
+  }
+  .refresh-btn:hover { border-color: var(--green); color: var(--green); }
+
+  /* ── Main layout ────────────────────────────────────── */
+  main {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    grid-template-rows: 1fr;
+    overflow: hidden;
+  }
+
+  /* ── Left panel ─────────────────────────────────────── */
+  .left-panel {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    overflow: hidden;
+    border-right: 1px solid var(--line);
+  }
+
+  /* ── Toolbar ─────────────────────────────────────────── */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg1);
+    flex-shrink: 0;
+  }
+  .toolbar-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: var(--muted);
+    margin-right: 4px;
+  }
+  .filter-btn {
+    background: none;
+    border: 1px solid var(--dim);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 10px;
+    cursor: pointer;
+    transition: all .15s;
+    letter-spacing: .04em;
+  }
+  .filter-btn:hover  { border-color: var(--secondary); color: var(--secondary); }
+  .filter-btn.active { border-color: var(--blue); color: var(--blue); background: var(--blue-bg); }
+
+  .search-box {
+    margin-left: auto;
+    background: var(--bg2);
+    border: 1px solid var(--dim);
+    color: var(--primary);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 4px 10px;
+    outline: none;
+    width: 160px;
+    transition: border-color .15s;
+  }
+  .search-box::placeholder { color: var(--muted); }
+  .search-box:focus { border-color: var(--blue); }
+
+  .sort-select {
+    background: var(--bg2);
+    border: 1px solid var(--dim);
+    color: var(--secondary);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 8px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  /* ── Table ───────────────────────────────────────────── */
+  .table-wrap {
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .table-wrap::-webkit-scrollbar { width: 4px; }
+  .table-wrap::-webkit-scrollbar-track { background: var(--bg); }
+  .table-wrap::-webkit-scrollbar-thumb { background: var(--dim); }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background: var(--bg1);
+    border-bottom: 1px solid var(--line);
+    padding: 8px 12px;
+    text-align: right;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: var(--muted);
+    font-weight: 400;
+    white-space: nowrap;
+    z-index: 2;
+    cursor: pointer;
+    user-select: none;
+  }
+  thead th:first-child { text-align: left; }
+  thead th:hover { color: var(--secondary); }
+  thead th.sorted { color: var(--blue); }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(30,37,53,.6);
+    transition: background .1s;
+    cursor: pointer;
+  }
+  tbody tr:hover { background: var(--bg2); }
+  tbody tr.selected { background: var(--bg3); }
+  tbody tr.flash-pos { animation: flashPos .6s ease-out; }
+  tbody tr.flash-neg { animation: flashNeg .6s ease-out; }
+  @keyframes flashPos { 0% { background: rgba(0,212,170,.15); } 100% { background: transparent; } }
+  @keyframes flashNeg { 0% { background: rgba(255,77,109,.12); } 100% { background: transparent; } }
+
+  td {
+    padding: 7px 12px;
+    text-align: right;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  td:first-child { text-align: left; }
+
+  .sym {
+    font-weight: 500;
+    color: var(--bright);
+    font-size: 13px;
+    font-family: var(--sans);
+  }
+  .tier-badge {
+    font-size: 9px;
+    padding: 1px 5px;
+    margin-left: 6px;
+    border: 1px solid var(--dim);
+    color: var(--muted);
+    vertical-align: middle;
+  }
+
+  .rate-pos { color: var(--green); }
+  .rate-neg { color: var(--red); }
+  .rate-zero { color: var(--muted); }
+  .rate-na { color: var(--dim); }
+
+  .sparkline-cell { width: 72px; padding: 4px 12px; }
+  .sparkline-cell canvas { display: block; }
+
+  .spread-pill {
+    display: inline-block;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .spread-hot  { background: var(--green-bg); color: var(--green); }
+  .spread-warm { background: var(--amber-bg); color: var(--amber); }
+  .spread-cold { color: var(--muted); }
+
+  /* ── Right panel ─────────────────────────────────────── */
+  .right-panel {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    overflow: hidden;
+    background: var(--bg1);
+  }
+
+  .panel-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-count {
+    font-family: var(--mono);
+    color: var(--green);
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  /* Opportunities list */
+  .opp-list { overflow-y: auto; }
+  .opp-list::-webkit-scrollbar { width: 3px; }
+  .opp-list::-webkit-scrollbar-thumb { background: var(--dim); }
+
+  .opp-item {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    transition: background .1s;
+    animation: slideIn .3s ease-out;
+  }
+  @keyframes slideIn { from { opacity:0; transform:translateX(8px); } to { opacity:1; transform:none; } }
+  .opp-item:hover { background: var(--bg2); }
+  .opp-item.selected { background: var(--bg3); border-left: 2px solid var(--green); }
+
+  .opp-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 5px;
+  }
+  .opp-sym {
+    font-family: var(--sans);
+    font-weight: 600;
+    color: var(--bright);
+    font-size: 14px;
+  }
+  .opp-spread {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--green);
+  }
+  .opp-annual {
+    font-size: 10px;
+    color: var(--muted);
+    margin-left: 4px;
+  }
+
+  .opp-direction {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .dir-tag {
+    font-size: 10px;
+    padding: 1px 6px;
+    font-weight: 500;
+    letter-spacing: .05em;
+  }
+  .dir-long  { background: var(--green-bg); color: var(--green); }
+  .dir-short { background: var(--red-bg);   color: var(--red); }
+  .dir-arrow { color: var(--dim); font-size: 11px; }
+  .dir-ex    { font-size: 11px; color: var(--secondary); }
+
+  .opp-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .opp-funding-time { color: var(--amber); }
+
+  /* Detail panel */
+  .detail-panel {
+    border-top: 1px solid var(--line);
+    padding: 12px 14px;
+    font-size: 11px;
+  }
+  .detail-title {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 0;
+    border-bottom: 1px solid rgba(30,37,53,.5);
+    color: var(--secondary);
+  }
+  .detail-row:last-child { border: none; }
+  .detail-row span:last-child { color: var(--primary); }
+  .detail-val-pos { color: var(--green) !important; }
+  .detail-val-neg { color: var(--red) !important; }
+
+  /* Threshold control */
+  .threshold-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .threshold-label { font-size: 10px; color: var(--muted); white-space: nowrap; }
+  input[type=range] {
+    flex: 1;
+    height: 3px;
+    appearance: none;
+    background: var(--dim);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--green);
+    cursor: pointer;
+  }
+  .threshold-val { font-size: 11px; color: var(--green); min-width: 36px; text-align: right; }
+
+  /* Skeleton */
+  .skel {
+    display: inline-block;
+    background: var(--bg2);
+    animation: skelPulse 1.4s ease-in-out infinite;
+  }
+  @keyframes skelPulse { 0%,100%{opacity:.4} 50%{opacity:.8} }
+
+  /* Toast */
+  .toast-area { position: fixed; bottom: 16px; right: 16px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 100; }
+  .toast {
+    background: var(--bg2);
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-size: 11px;
+    padding: 7px 14px;
+    animation: toastIn .2s ease-out;
+    pointer-events: none;
+  }
+  @keyframes toastIn { from { opacity:0; transform:translateY(6px); } }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">FUND<span>ARB</span></div>
+  <div class="header-stats">
+    <div class="hstat">
+      <div class="hstat-label">Symbols</div>
+      <div class="hstat-val" id="h-symbols">—</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-label">Exchanges</div>
+      <div class="hstat-val">5</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-label">Opportunities</div>
+      <div class="hstat-val" id="h-opps" style="color:var(--green)">—</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-label">Best spread</div>
+      <div class="hstat-val" id="h-best" style="color:var(--green)">—</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-label">Best annual</div>
+      <div class="hstat-val" id="h-annual" style="color:var(--amber)">—</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="pulse-dot" id="pulse-dot"></div>
+    <div class="last-update" id="last-update">—</div>
+    <button class="refresh-btn" onclick="refresh()">↻ REFRESH</button>
+  </div>
+</header>
+
+<!-- Main -->
+<main>
+  <!-- Left: rates table -->
+  <div class="left-panel">
+    <div class="toolbar">
+      <span class="toolbar-label">Filter:</span>
+      <button class="filter-btn active" onclick="setFilter('all',this)">ALL</button>
+      <button class="filter-btn" onclick="setFilter('tier1',this)">TIER 1</button>
+      <button class="filter-btn" onclick="setFilter('tier2',this)">TIER 2</button>
+      <button class="filter-btn" onclick="setFilter('arb',this)">ARB ONLY</button>
+      <input class="search-box" id="search" placeholder="Search symbol..." oninput="renderTable()">
+      <select class="sort-select" id="sort-select" onchange="renderTable()">
+        <option value="symbol">Symbol ↑</option>
+        <option value="spread_desc">Spread ↓</option>
+        <option value="bybit">Bybit</option>
+        <option value="okx">OKX</option>
+        <option value="gate">Gate.io</option>
+        <option value="bingx">BingX</option>
+        <option value="bitget">Bitget</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="setSortCol('symbol')">Symbol</th>
+            <th onclick="setSortCol('bybit')">Bybit</th>
+            <th onclick="setSortCol('okx')">OKX</th>
+            <th onclick="setSortCol('gate')">Gate.io</th>
+            <th onclick="setSortCol('bingx')">BingX</th>
+            <th onclick="setSortCol('bitget')">Bitget</th>
+            <th>Trend</th>
+            <th onclick="setSortCol('spread_desc')">Spread</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Right: opportunities + detail -->
+  <div class="right-panel">
+    <div class="panel-header">
+      <span>Arbitrage opportunities</span>
+      <span class="panel-count" id="opp-count">0</span>
+    </div>
+
+    <div class="opp-list" id="opp-list"></div>
+
+    <div>
+      <div class="detail-panel" id="detail-panel">
+        <div class="detail-title">Select an opportunity</div>
+      </div>
+      <div class="threshold-bar">
+        <span class="threshold-label">Min spread</span>
+        <input type="range" min="0.001" max="0.1" step="0.001" value="0.01"
+               oninput="setThreshold(this.value)" id="threshold-range">
+        <span class="threshold-val" id="threshold-val">0.010%</span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toast-area" id="toast-area"></div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────
+const EXCHANGES = ['bybit','okx','gate','bingx','bitget'];
+const TIER1 = ['BTC','ETH','SOL','BNB','XRP','DOGE','ADA','AVAX','LTC','LINK'];
+const TIER2 = ['OP','ARB','SUI','TON','NEAR','WIF','PEPE','TRX'];
+const ALL_SYMS = [...TIER1, ...TIER2];
+
+let state = {
+  rates: {},        // {symbol: {exchange: rate}}
+  history: {},      // {symbol: [rates...]} for sparklines
+  opps: [],
+  selected: null,   // selected opportunity key
+  selectedSym: null,
+  filter: 'all',
+  threshold: 0.01,
+  loading: true,
+};
+
+// ── WebSocket client ──────────────────────────────────────────────────────
+let ws = null;
+let wsReconnectTimer = null;
+const WS_URL = `ws://${location.host}/ws`;
+
+function connectWS() {
+  if (ws && ws.readyState === WebSocket.OPEN) return;
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    console.log('[ws] Connected');
+    document.getElementById('pulse-dot').style.background = 'var(--green)';
+    clearTimeout(wsReconnectTimer);
+    // Keepalive ping каждые 25 секунд
+    wsReconnectTimer = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) ws.send('ping');
+    }, 25000);
+  };
+
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === 'snapshot') applySnapshot(msg.data);
+    if (msg.type === 'loading')  showLoading(msg.message);
+  };
+
+  ws.onclose = () => {
+    console.log('[ws] Disconnected — reconnecting in 5s');
+    document.getElementById('pulse-dot').style.background = 'var(--red)';
+    clearInterval(wsReconnectTimer);
+    setTimeout(connectWS, 5000);
+  };
+
+  ws.onerror = (e) => console.error('[ws] Error', e);
+}
+
+function showLoading(msg) {
+  document.getElementById('last-update').textContent = msg || 'Loading...';
+}
+
+function applySnapshot(data) {
+  const prevRates = JSON.parse(JSON.stringify(state.rates));
+
+  // Нормализуем: сервер шлёт rate в долях (0.0001), дашборд ждёт то же
+  state.rates = data.rates || {};
+  state.opps  = (data.opportunities || []).filter(o => o.spread >= state.threshold);
+
+  // История для спарклайнов
+  for (const sym of Object.keys(state.rates)) {
+    if (!state.history[sym]) state.history[sym] = [];
+    const vals = Object.values(state.rates[sym] || {});
+    const avg = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+    state.history[sym].push(avg);
+    if (state.history[sym].length > 20) state.history[sym].shift();
+  }
+
+  // Flash изменившихся строк
+  for (const sym of Object.keys(state.rates)) {
+    const oldVals = Object.values(prevRates[sym] || {});
+    const newVals = Object.values(state.rates[sym] || {});
+    const oldAvg = oldVals.length ? oldVals.reduce((a,b)=>a+b,0)/oldVals.length : 0;
+    const newAvg = newVals.length ? newVals.reduce((a,b)=>a+b,0)/newVals.length : 0;
+    const row = document.getElementById(`row-${sym}`);
+    if (row && Math.abs(newAvg - oldAvg) > 0.00002) {
+      row.classList.remove('flash-pos','flash-neg');
+      void row.offsetWidth;
+      row.classList.add(newAvg > oldAvg ? 'flash-pos' : 'flash-neg');
+    }
+  }
+
+  renderTable();
+  renderOpps();
+  renderHeader();
+  renderDetail(state.selected);
+
+  document.getElementById('pulse-dot').style.background = 'var(--green)';
+  setTimeout(() => { document.getElementById('pulse-dot').style.background = 'var(--green)'; }, 300);
+}
+
+function updateHistory() {} // теперь вызывается внутри applySnapshot
+function calcOpps() { return state.opps; } // опps приходят с сервера
+
+// ── Render ────────────────────────────────────────────────────────────────
+function rateCell(rate) {
+  if (rate === undefined) return `<td class="rate-na">—</td>`;
+  const cls = rate > 0.001 ? 'rate-pos' : rate < -0.001 ? 'rate-neg' : 'rate-zero';
+  const sign = rate > 0 ? '+' : '';
+  return `<td class="${cls}">${sign}${(rate*100).toFixed(4)}%</td>`;
+}
+
+function spreadPill(sym) {
+  const exRates = state.rates[sym] || {};
+  const vals = Object.values(exRates);
+  if (vals.length < 2) return `<td><span class="spread-cold">—</span></td>`;
+  const spread = Math.max(...vals) - Math.min(...vals);
+  const cls = spread >= 0.04 ? 'spread-hot' : spread >= 0.015 ? 'spread-warm' : 'spread-cold';
+  const sign = '+';
+  return `<td><span class="spread-pill ${cls}">${sign}${(spread*100).toFixed(4)}%</span></td>`;
+}
+
+function drawSparkline(canvas, data) {
+  if (!canvas || !data || data.length < 2) return;
+  const w = canvas.width, h = canvas.height;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,w,h);
+  const min = Math.min(...data), max = Math.max(...data);
+  const range = max - min || 0.001;
+  const pts = data.map((v,i) => [i/(data.length-1)*w, h - ((v-min)/range)*(h-4) - 2]);
+  const last = pts[pts.length-1];
+  const prev = pts[pts.length-2];
+  const color = last[1] <= prev[1] ? '#00d4aa' : '#ff4d6d';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  pts.forEach(([x,y],i) => i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y));
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(last[0], last[1], 2.5, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function renderTable() {
+  const tbody = document.getElementById('tbody');
+  const search = document.getElementById('search').value.toUpperCase();
+  const sortKey = document.getElementById('sort-select').value;
+
+  let syms = ALL_SYMS.filter(s => {
+    if (search && !s.includes(search)) return false;
+    if (state.filter === 'tier1') return TIER1.includes(s);
+    if (state.filter === 'tier2') return TIER2.includes(s);
+    if (state.filter === 'arb') {
+      const vals = Object.values(state.rates[s]||{});
+      if (vals.length < 2) return false;
+      return (Math.max(...vals) - Math.min(...vals)) >= state.threshold;
+    }
+    return true;
+  });
+
+  if (sortKey === 'symbol') syms.sort();
+  else if (sortKey === 'spread_desc') {
+    syms.sort((a,b) => {
+      const vA = Object.values(state.rates[a]||{}), vB = Object.values(state.rates[b]||{});
+      const sA = vA.length>1 ? Math.max(...vA)-Math.min(...vA) : 0;
+      const sB = vB.length>1 ? Math.max(...vB)-Math.min(...vB) : 0;
+      return sB - sA;
+    });
+  } else if (EXCHANGES.includes(sortKey)) {
+    syms.sort((a,b) => {
+      const rA = (state.rates[a]||{})[sortKey] ?? -Infinity;
+      const rB = (state.rates[b]||{})[sortKey] ?? -Infinity;
+      return rB - rA;
+    });
+  }
+
+  let html = '';
+  for (const sym of syms) {
+    const tier = TIER1.includes(sym) ? 1 : 2;
+    const exRates = state.rates[sym] || {};
+    const isSelected = state.selectedSym === sym;
+    html += `<tr onclick="selectSym('${sym}')" class="${isSelected?'selected':''}" id="row-${sym}">`;
+    html += `<td><span class="sym">${sym}</span><span class="tier-badge">T${tier}</span></td>`;
+    for (const ex of EXCHANGES) html += rateCell(exRates[ex]);
+    html += `<td class="sparkline-cell"><canvas id="sp-${sym}" width="72" height="28"></canvas></td>`;
+    html += spreadPill(sym);
+    html += `</tr>`;
+  }
+  tbody.innerHTML = html;
+
+  // Draw sparklines after DOM update
+  requestAnimationFrame(() => {
+    for (const sym of syms) {
+      const canvas = document.getElementById(`sp-${sym}`);
+      drawSparkline(canvas, state.history[sym]);
+    }
+  });
+}
+
+function renderOpps() {
+  const list = document.getElementById('opp-list');
+  const opps = state.opps;
+  document.getElementById('opp-count').textContent = opps.length;
+
+  if (!opps.length) {
+    list.innerHTML = `<div style="padding:24px 14px;text-align:center;color:var(--muted);font-size:12px">
+      No opportunities above ${(state.threshold*100).toFixed(3)}%<br>
+      <span style="font-size:10px;color:var(--dim)">Try lowering the threshold</span>
+    </div>`;
+    return;
+  }
+
+  let html = '';
+  for (let i=0; i<opps.length; i++) {
+    const o = opps[i];
+    const key = `${o.sym}|${o.longEx}|${o.shortEx}`;
+    const isSel = state.selected === key;
+    const annual = (o.spread * 100 * 365 * 3).toFixed(1);
+    html += `<div class="opp-item ${isSel?'selected':''}" onclick="selectOpp('${key}')">
+      <div class="opp-top">
+        <span class="opp-sym">${o.sym}</span>
+        <span><span class="opp-spread">${(o.spread*100).toFixed(4)}%</span>
+        <span class="opp-annual">${annual}% pa</span></span>
+      </div>
+      <div class="opp-direction">
+        <span class="dir-tag dir-long">LONG</span>
+        <span class="dir-ex">${o.longEx.toUpperCase()}</span>
+        <span class="dir-arrow">→</span>
+        <span class="dir-tag dir-short">SHORT</span>
+        <span class="dir-ex">${o.shortEx.toUpperCase()}</span>
+      </div>
+      <div class="opp-meta">
+        <span>long rate: <span style="color:var(--green)">${(o.longRate*100).toFixed(4)}%</span></span>
+        <span>short: <span style="color:var(--red)">${(o.shortRate*100).toFixed(4)}%</span></span>
+        <span class="opp-funding-time">⏱ ${o.nextFunding}</span>
+      </div>
+    </div>`;
+  }
+  list.innerHTML = html;
+}
+
+function renderDetail(key) {
+  const panel = document.getElementById('detail-panel');
+  if (!key) {
+    panel.innerHTML = `<div class="detail-title">Select an opportunity</div>`;
+    return;
+  }
+  const o = state.opps.find(x => `${x.sym}|${x.longEx}|${x.shortEx}` === key);
+  if (!o) return;
+  const annual = (o.spread * 100 * 365 * 3).toFixed(2);
+  const perPeriod = (o.spread * 100).toFixed(4);
+  panel.innerHTML = `
+    <div class="detail-title">${o.sym} detail</div>
+    <div class="detail-row"><span>Spread (8h)</span><span class="detail-val-pos">+${perPeriod}%</span></div>
+    <div class="detail-row"><span>Annualized</span><span class="detail-val-pos">${annual}%</span></div>
+    <div class="detail-row"><span>Long on</span><span>${o.longEx.toUpperCase()} @ ${(o.longRate*100).toFixed(4)}%</span></div>
+    <div class="detail-row"><span>Short on</span><span>${o.shortEx.toUpperCase()} @ ${(o.shortRate*100).toFixed(4)}%</span></div>
+    <div class="detail-row"><span>Next funding</span><span class="detail-val-pos">${o.nextFunding}</span></div>
+    <div class="detail-row"><span>Direction</span><span>δ-neutral</span></div>
+  `;
+}
+
+function renderHeader() {
+  document.getElementById('h-symbols').textContent = ALL_SYMS.length;
+  const opps = state.opps;
+  document.getElementById('h-opps').textContent = opps.length;
+  if (opps.length) {
+    const best = opps[0];
+    document.getElementById('h-best').textContent = `+${(best.spread*100).toFixed(4)}%`;
+    document.getElementById('h-annual').textContent = `${(best.spread*100*365*3).toFixed(1)}% pa`;
+  } else {
+    document.getElementById('h-best').textContent = '—';
+    document.getElementById('h-annual').textContent = '—';
+  }
+  const now = new Date();
+  document.getElementById('last-update').textContent =
+    `Updated ${now.toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit',second:'2-digit'})}`;
+}
+
+// ── Actions ───────────────────────────────────────────────────────────────
+function selectOpp(key) {
+  state.selected = key;
+  renderOpps();
+  renderDetail(key);
+  // Highlight sym in table
+  const o = state.opps.find(x => `${x.sym}|${x.longEx}|${x.shortEx}` === key);
+  if (o) { state.selectedSym = o.sym; renderTable(); }
+}
+
+function selectSym(sym) {
+  state.selectedSym = sym;
+  // Find best opp for this sym
+  const opp = state.opps.find(o => o.sym === sym);
+  if (opp) selectOpp(`${opp.sym}|${opp.longEx}|${opp.shortEx}`);
+  else renderTable();
+}
+
+function setFilter(f, btn) {
+  state.filter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable();
+}
+
+function setSortCol(col) {
+  document.getElementById('sort-select').value = col;
+  renderTable();
+}
+
+function setThreshold(v) {
+  state.threshold = +v;
+  document.getElementById('threshold-val').textContent = `${(+v*100).toFixed(3)}%`;
+  state.opps = calcOpps();
+  renderOpps();
+  renderDetail(state.selected);
+  renderTable();
+}
+
+function toast(msg) {
+  const area = document.getElementById('toast-area');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  area.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+// ── Refresh (ручное обновление) ────────────────────────────────────────────
+async function refresh() {
+  const dot = document.getElementById('pulse-dot');
+  dot.style.background = 'var(--amber)';
+  try {
+    const resp = await fetch('/api/snapshot');
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    applySnapshot(data);
+  } catch(e) {
+    console.error('[refresh]', e);
+    dot.style.background = 'var(--red)';
+    setTimeout(() => { dot.style.background = 'var(--green)'; }, 2000);
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+state.loading = true;
+document.getElementById('pulse-dot').style.background = 'var(--amber)';
+document.getElementById('last-update').textContent = 'Connecting...';
+renderOpps();
+renderHeader();
+connectWS();
+</script>
+</body>
+</html>
